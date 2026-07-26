@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phi Chat — local topic tagging</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0f1117;
+      --bg-panel: #14161f;
+      --bg-elevated: #1b1f2c;
+      --border-subtle: #272c3d;
+      --text-primary: #ece9f5;
+      --text-muted: #8a8fa8;
+      --accent-violet: #9186e0;
+      --accent-teal: #4fd1c0;
+      --accent-teal-dim: rgba(79, 209, 192, 0.14);
+      --danger: #e37b7b;
+
+      --font-display: 'Space Grotesk', system-ui, sans-serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent-teal);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ---------- Sidebar ---------- */
+
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-head {
+      padding: 20px 16px 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .brand-mark {
+      font-family: var(--font-display);
+      font-size: 22px;
+      color: var(--accent-teal);
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: 0.01em;
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      background: var(--accent-violet);
+      color: #10111a;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-weight: 600;
+      font-size: 14px;
+      transition: filter 0.15s ease;
+    }
+
+    .new-chat-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .model-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-idle {
+      background: var(--text-muted);
+    }
+
+    .status-loading {
+      background: #e0b04f;
+      box-shadow: 0 0 0 3px rgba(224, 176, 79, 0.18);
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    .status-ready {
+      background: var(--accent-teal);
+      box-shadow: 0 0 0 3px var(--accent-teal-dim);
+    }
+
+    .status-error {
+      background: var(--danger);
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.4;
+      }
+    }
+
+    .status-label {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .empty-hint {
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 12px 8px;
+    }
+
+    .chat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 10px 10px;
+      text-align: left;
+      color: var(--text-primary);
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .chat-item:hover {
+      background: var(--bg-elevated);
+    }
+
+    .chat-item-active {
+      background: var(--bg-elevated);
+      border-color: var(--border-subtle);
+    }
+
+    .chat-item-main {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .chat-item-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-item-topic {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--accent-teal);
+      text-transform: lowercase;
+    }
+
+    .chat-item-delete {
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .chat-item-delete:hover {
+      color: var(--danger);
+      background: rgba(227, 123, 123, 0.12);
+    }
+
+    /* ---------- Chat window ---------- */
+
+    .chat-window {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .chat-window-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .chat-window-head h2 {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .message-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .bubble-row {
+      display: flex;
+    }
+
+    .bubble-row-user {
+      justify-content: flex-end;
+    }
+
+    .bubble-row-assistant {
+      justify-content: flex-start;
+    }
+
+    .bubble {
+      max-width: 640px;
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .bubble-user {
+      background: var(--accent-violet);
+      color: #10111a;
+      border-bottom-right-radius: 4px;
+    }
+
+    .bubble-assistant {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble-text {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .bubble-topic {
+      margin-top: 8px;
+    }
+
+    .topic-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+      text-transform: lowercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(16, 17, 26, 0.16);
+      border: 1px solid rgba(16, 17, 26, 0.22);
+    }
+
+    .topic-pending {
+      opacity: 0.7;
+    }
+
+    .topic-error {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--text-muted);
+      max-width: 320px;
+    }
+
+    .empty-mark {
+      font-family: var(--font-display);
+      font-size: 40px;
+      color: var(--accent-teal);
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .empty-state h2 {
+      font-family: var(--font-display);
+      color: var(--text-primary);
+      margin: 0 0 6px;
+    }
+
+    .empty-state p {
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    .empty-state-inline {
+      margin-top: 40px;
+    }
+
+    .chat-window.is-empty .message-list {
+      display: none;
+    }
+
+    /* ---------- Composer ---------- */
+
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 16px 28px 22px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .composer-textarea {
+      flex: 1;
+      resize: none;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 14px;
+      padding: 11px 14px;
+      line-height: 1.5;
+      max-height: 200px;
+    }
+
+    .composer-textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .send-btn {
+      background: var(--accent-teal);
+      color: #10111a;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-weight: 600;
+      font-size: 14px;
+      transition: filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .send-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 720px) {
+      .app-shell {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+        height: 40vh;
+        border-right: none;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-loading {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <span class="brand-mark">φ</span>
+          <span class="brand-name">Phi Chat</span>
+        </div>
+        <button class="new-chat-btn" id="newChatBtn">+ New chat</button>
+      </div>
+      <div class="model-status">
+        <span class="status-dot status-idle" id="statusDot"></span>
+        <span class="status-label" id="statusLabel">Model loads on first message</span>
+      </div>
+      <nav class="chat-list" id="chatList"></nav>
+    </aside>
+
+    <main class="chat-window" id="chatWindow">
+      <header class="chat-window-head" id="chatHead" style="display:none;">
+        <h2 id="chatTitle"></h2>
+        <span class="topic-pill" id="chatTopicPill" style="display:none;"></span>
+      </header>
+
+      <div class="message-list" id="messageList"></div>
+
+      <div class="empty-state" id="emptyState">
+        <span class="empty-mark">φ</span>
+        <h2>Start a new chat</h2>
+        <p>An offline assistant to help with your farming concerns.</p>
+      </div>
+
+      <div class="composer" id="composer" style="display:none;">
+        <textarea id="composerInput" class="composer-textarea"
+          placeholder="Ask a question — Enter to send, Shift+Enter for a new line" rows="1"></textarea>
+        <button class="send-btn" id="sendBtn" disabled>Send</button>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    // ---------------------------------------------------------------
+    // Worker source, built as a string and turned into a Blob module
+    // worker so the whole app can live in a single HTML file.
+    // Runs Phi-3-mini entirely in the browser via transformers.js.
+    // ---------------------------------------------------------------
+    const workerSource = `
+    import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+
+    env.allowLocalModels = false;
+
+    const MODEL_ID = 'Xenova/Phi-3-mini-4k-instruct';
+    let instancePromise = null;
+
+    function getInstance(progress_callback) {
+      if (!instancePromise) {
+        instancePromise = pipeline('text-generation', MODEL_ID, {
+          progress_callback,
+          dtype: 'q4',
+        });
+      }
+      return instancePromise;
+    }
+
+    function buildPrompt(question) {
+      const cleaned = question.replace(/\\s+/g, ' ').trim().slice(0, 800);
+      return \`<|user|>\\nReply with only the topic of the following question, as 1 to 3 words, no punctuation, no explanation.\\n\\nQuestion: "\${cleaned}"<|end|>\\n<|assistant|>\\n\`;
+    }
+
+    function extractTopic(fullText, prompt) {
+      let out = fullText.startsWith(prompt) ? fullText.slice(prompt.length) : fullText;
+      out = out.split(/<\\|end\\|>|\\n/)[0];
+      out = out.replace(/["'.]/g, '').trim();
+      const words = out.split(/\\s+/).filter(Boolean).slice(0, 4);
+      return words.join(' ') || 'General';
+    }
+
+    self.addEventListener('message', async (event) => {
+      const { type, text, id } = event.data;
+      try {
+        if (type === 'load') {
+          await getInstance((progress) => {
+            self.postMessage({ type: 'progress', progress });
+          });
+          self.postMessage({ type: 'ready' });
+          return;
+        }
+        if (type === 'extract') {
+          const generator = await getInstance();
+          const prompt = buildPrompt(text);
+          const output = await generator(prompt, {
+            max_new_tokens: 10,
+            temperature: 0.1,
+            do_sample: false,
+          });
+          const topic = extractTopic(output[0].generated_text, prompt);
+          self.postMessage({ type: 'topic', id, topic });
+        }
+      } catch (error) {
+        self.postMessage({ type: 'error', id, error: error?.message || String(error) });
+      }
+    });
+  `;
+
+    const workerBlob = new Blob([workerSource], { type: 'application/javascript' });
+    const worker = new Worker(URL.createObjectURL(workerBlob), { type: 'module' });
+
+    // ---------------------------------------------------------------
+    // App state
+    // ---------------------------------------------------------------
+    let uid = 0;
+    const nextId = () => `id-${Date.now()}-${uid++}`;
+    const makeChat = () => ({ id: nextId(), title: 'New chat', topic: null, messages: [] });
+
+    let chats = [makeChat()];
+    let activeChatId = chats[0].id;
+    let modelState = { status: 'idle', progress: 0 };
+    const pending = new Map(); // requestId -> { chatId, messageId }
+
+    const el = {
+      newChatBtn: document.getElementById('newChatBtn'),
+      statusDot: document.getElementById('statusDot'),
+      statusLabel: document.getElementById('statusLabel'),
+      chatList: document.getElementById('chatList'),
+      chatWindow: document.getElementById('chatWindow'),
+      chatHead: document.getElementById('chatHead'),
+      chatTitle: document.getElementById('chatTitle'),
+      chatTopicPill: document.getElementById('chatTopicPill'),
+      messageList: document.getElementById('messageList'),
+      emptyState: document.getElementById('emptyState'),
+      composer: document.getElementById('composer'),
+      composerInput: document.getElementById('composerInput'),
+      sendBtn: document.getElementById('sendBtn'),
+    };
+
+    function activeChat() {
+      return chats.find((c) => c.id === activeChatId) || null;
+    }
+
+    function capitalize(str) {
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    // ---------------------------------------------------------------
+    // Rendering
+    // ---------------------------------------------------------------
+    function renderStatus() {
+      el.statusDot.className = `status-dot status-${modelState.status}`;
+      const labels = {
+        idle: 'Model loads on first message',
+        loading: `Loading Phi-3 mini… ${modelState.progress}%`,
+        ready: 'Phi-3 mini ready',
+        error: 'Model failed to load',
+      };
+      el.statusLabel.textContent = labels[modelState.status];
+    }
+
+    function renderSidebar() {
+      el.chatList.innerHTML = '';
+      if (chats.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'empty-hint';
+        p.textContent = 'No chats yet — start one below.';
+        el.chatList.appendChild(p);
+        return;
+      }
+      for (const chat of chats) {
+        const btn = document.createElement('button');
+        btn.className = 'chat-item' + (chat.id === activeChatId ? ' chat-item-active' : '');
+        btn.addEventListener('click', () => {
+          activeChatId = chat.id;
+          renderAll();
+        });
+
+        const main = document.createElement('div');
+        main.className = 'chat-item-main';
+
+        const title = document.createElement('span');
+        title.className = 'chat-item-title';
+        title.textContent = chat.title;
+        main.appendChild(title);
+
+        if (chat.topic) {
+          const topic = document.createElement('span');
+          topic.className = 'chat-item-topic';
+          topic.textContent = chat.topic;
+          main.appendChild(topic);
+        }
+
+        btn.appendChild(main);
+
+        const del = document.createElement('span');
+        del.className = 'chat-item-delete';
+        del.setAttribute('role', 'button');
+        del.setAttribute('tabindex', '0');
+        del.setAttribute('aria-label', `Delete ${chat.title}`);
+        del.textContent = '×';
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteChat(chat.id);
+        });
+        btn.appendChild(del);
+
+        el.chatList.appendChild(btn);
+      }
+    }
+
+    function renderBubble(message) {
+      const isUser = message.role === 'user';
+      const row = document.createElement('div');
+      row.className = `bubble-row ${isUser ? 'bubble-row-user' : 'bubble-row-assistant'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = `bubble ${isUser ? 'bubble-user' : 'bubble-assistant'}`;
+
+      const text = document.createElement('p');
+      text.className = 'bubble-text';
+      text.textContent = message.text;
+      bubble.appendChild(text);
+
+      if (isUser) {
+        const topicWrap = document.createElement('div');
+        topicWrap.className = 'bubble-topic';
+        const pill = document.createElement('span');
+        if (message.topicStatus === 'pending') {
+          pill.className = 'topic-pill topic-pending';
+          pill.textContent = 'tagging…';
+        } else if (message.topicStatus === 'done') {
+          pill.className = 'topic-pill';
+          pill.textContent = message.topic;
+        } else if (message.topicStatus === 'error') {
+          pill.className = 'topic-pill topic-error';
+          pill.textContent = 'tag failed';
+        }
+        topicWrap.appendChild(pill);
+        bubble.appendChild(topicWrap);
+      }
+
+      row.appendChild(bubble);
+      return row;
+    }
+
+    function renderChat() {
+      const chat = activeChat();
+
+      if (!chat) {
+        el.chatWindow.classList.add('is-empty');
+        el.chatHead.style.display = 'none';
+        el.composer.style.display = 'none';
+        el.emptyState.style.display = 'block';
+        return;
+      }
+
+      el.chatWindow.classList.remove('is-empty');
+      el.chatHead.style.display = 'flex';
+      el.composer.style.display = 'flex';
+      el.emptyState.style.display = 'none';
+
+      el.chatTitle.textContent = chat.title;
+      if (chat.topic) {
+        el.chatTopicPill.style.display = 'inline-block';
+        el.chatTopicPill.textContent = chat.topic;
+      } else {
+        el.chatTopicPill.style.display = 'none';
+      }
+
+      el.messageList.innerHTML = '';
+      if (chat.messages.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'empty-state empty-state-inline';
+        const p = document.createElement('p');
+        p.textContent = 'Ask anything — the topic pill appears under your message once tagging finishes.';
+        hint.appendChild(p);
+        el.messageList.appendChild(hint);
+      } else {
+        for (const message of chat.messages) {
+          el.messageList.appendChild(renderBubble(message));
+        }
+      }
+      el.messageList.scrollTop = el.messageList.scrollHeight;
+
+      el.composerInput.placeholder =
+        modelState.status === 'loading'
+          ? `Loading Phi-3 mini (${modelState.progress}%)… you can still type`
+          : 'Ask a question — Enter to send, Shift+Enter for a new line';
+    }
+
+    function renderAll() {
+      renderStatus();
+      renderSidebar();
+      renderChat();
+    }
+
+    // ---------------------------------------------------------------
+    // Actions
+    // ---------------------------------------------------------------
+    function ensureModelLoading() {
+      if (modelState.status === 'idle') {
+        modelState = { status: 'loading', progress: 0 };
+        worker.postMessage({ type: 'load' });
+        renderStatus();
+      }
+    }
+
+    function newChat() {
+      const chat = makeChat();
+      chats.unshift(chat);
+      activeChatId = chat.id;
+      renderAll();
+    }
+
+    function deleteChat(chatId) {
+      chats = chats.filter((c) => c.id !== chatId);
+      if (chats.length === 0) chats = [makeChat()];
+      if (!chats.find((c) => c.id === activeChatId)) {
+        activeChatId = chats[0].id;
+      }
+      renderAll();
+    }
+
+    function sendMessage(text) {
+      ensureModelLoading();
+      const chat = activeChat();
+      if (!chat) return;
+
+      const messageId = nextId();
+      const requestId = nextId();
+
+      chat.messages.push({ id: messageId, role: 'user', text, topicStatus: 'pending', topic: null });
+      renderAll();
+
+      pending.set(requestId, { chatId: chat.id, messageId });
+      worker.postMessage({ type: 'extract', text, id: requestId });
+    }
+
+    // ---------------------------------------------------------------
+    // Worker messages
+    // ---------------------------------------------------------------
+    worker.addEventListener('message', (event) => {
+      const { type } = event.data;
+
+      if (type === 'progress') {
+        const progress = event.data.progress;
+        const pct =
+          progress && typeof progress.progress === 'number'
+            ? Math.round(progress.progress)
+            : progress && progress.loaded && progress.total
+              ? Math.round((progress.loaded / progress.total) * 100)
+              : modelState.progress;
+        modelState = { status: 'loading', progress: pct };
+        renderStatus();
+        renderChat();
+        return;
+      }
+
+      if (type === 'ready') {
+        modelState = { status: 'ready', progress: 100 };
+        renderStatus();
+        renderChat();
+        return;
+      }
+
+      if (type === 'topic' || type === 'error') {
+        const info = pending.get(event.data.id);
+        if (!info) return;
+        pending.delete(event.data.id);
+
+        const chat = chats.find((c) => c.id === info.chatId);
+        if (!chat) return;
+        const message = chat.messages.find((m) => m.id === info.messageId);
+        if (!message) return;
+
+        if (type === 'topic') {
+          message.topic = event.data.topic;
+          message.topicStatus = 'done';
+          if (chat.title === 'New chat') chat.title = capitalize(event.data.topic);
+          if (!chat.topic) chat.topic = event.data.topic;
+        } else {
+          message.topicStatus = 'error';
+          modelState = { status: modelState.status === 'loading' ? 'error' : modelState.status, progress: modelState.progress };
+        }
+        renderAll();
+      }
+    });
+
+    // ---------------------------------------------------------------
+    // Composer wiring
+    // ---------------------------------------------------------------
+    el.composerInput.addEventListener('input', (e) => {
+      e.target.style.height = 'auto';
+      e.target.style.height = `${Math.min(e.target.scrollHeight, 200)}px`;
+      el.sendBtn.disabled = !e.target.value.trim();
+    });
+
+    el.composerInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSendClick();
+      }
+    });
+
+    function handleSendClick() {
+      const text = el.composerInput.value.trim();
+      if (!text) return;
+      sendMessage(text);
+      el.composerInput.value = '';
+      el.composerInput.style.height = 'auto';
+      el.sendBtn.disabled = true;
+    }
+
+    el.sendBtn.addEventListener('click', handleSendClick);
+    el.newChatBtn.addEventListener('click', newChat);
+
+    renderAll();
+  </script>
+
+</body>
+
+</html>
